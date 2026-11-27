@@ -85,11 +85,14 @@ in
         tinymist = {
           command = "tinymist";
           config = {
+            # remember which main file a dependency (e.g. a theme) belongs to,
+            # so goto-definition doesn't switch the preview away from it
+            projectResolution = "lockDatabase";
             preview.background.enabled = true;
             formatterMode = "typestyle";
             lint.enabled = true;
             preview.background.args = [
-              "--data-plane-host=127.0.0.1:0"
+              "--data-plane-host=127.0.0.1:23635"
               "--invert-colors=never"
               "--open"
             ];
@@ -185,201 +188,92 @@ in
         indent-guides.render = true;
       };
 
-      keys = {
-        normal = {
-          C-n = '':! echo -e "\e]52;;$(echo %{buffer_name} | base64)\007" > /dev/tty'';
+      # Colemak: only direction keys move (hjkl -> hnei), everything else keeps
+      # Helix's default (mnemonic) binding. Keys displaced by the remap go to the
+      # key at their QWERTY location where possible. Unlisted keys are defaults.
+      keys =
+        let
+          colemak =
+            mode:
+            let
+              ext = if mode == "select" then "extend" else "move";
+              find = if mode == "select" then "extend" else "find";
+              search = if mode == "select" then "extend_search" else "search";
+              window = {
+                n = "jump_view_down";
+                e = "jump_view_up";
+                i = "jump_view_right";
+                N = "swap_view_down";
+                E = "swap_view_up";
+                I = "swap_view_right";
+                # displaced "new split" submenu (was C-w n)
+                k = {
+                  s = "hsplit_new";
+                  v = "vsplit_new";
+                };
+                # unbind QWERTY leftovers so the help popup has no duplicates
+                j = "no_op";
+                l = "no_op";
+                J = "no_op";
+                K = "no_op";
+                L = "no_op";
+              };
+              view = {
+                n = "scroll_down";
+                e = "scroll_up";
+                # displaced search (was z n / z N)
+                k = "search_next";
+                K = "search_prev";
+                j = "no_op";
+                N = "no_op";
+              };
+            in
+            {
+              # hjkl -> hnei
+              n = "${ext}_visual_line_down";
+              e = "${ext}_visual_line_up";
+              i = "${ext}_char_right";
 
-          n = "move_line_down";
-          e = "move_line_up";
-          i = "move_char_right";
-          F = "move_next_long_word_end";
-          f = "move_next_word_end";
-          T = "till_prev_char";
-          t = "find_till_char";
+              # displaced keys, placed at their QWERTY location
+              u = "insert_mode"; # was i
+              U = "insert_at_line_start"; # was I
+              I = "no_op";
+              f = "${ext}_next_word_end"; # was e
+              F = "${ext}_next_long_word_end"; # was E
+              k = "${search}_next"; # was n
+              K = "${search}_prev"; # was N
 
-          r = "select_regex";
-          R = "split_selection";
-          o = "collapse_selection";
-          N = "join_selections";
-          E = "keep_selections";
+              # keys displaced by the above
+              l = "undo"; # was u
+              L = "redo"; # was U
+              j = "${find}_next_char"; # was f
+              J = "${find}_prev_char"; # was F
+              N = "join_selections"; # was J
+              E = "keep_selections"; # was K
 
-          p = "replace";
-          P = "replace_with_yanked";
-          u = "insert_mode";
-          U = "insert_at_line_start";
-          L = "redo";
-          l = "undo";
-          j = "yank";
-          ";" = "paste_after";
-          ":" = "paste_before";
-          O = "command_mode";
-          s = "delete_selection";
-          y = "open_below";
-          Y = "open_above";
-
-          k = "search_next";
-          K = "search_prev";
-
-          z = {
-            g = "align_view_top";
-            n = "scroll_down";
-            e = "scroll_up";
+              g = {
+                i = "goto_line_end"; # was g l
+                l = "goto_implementation"; # was g i
+              };
+              C-w = window;
+              " ".w = window;
+              z = view;
+              Z = view;
+            };
+        in
+        {
+          normal = colemak "normal" // {
+            C-n = '':! echo -e "\e]52;;$(echo %{buffer_name} | base64)\007" > /dev/tty'';
+            " " = (colemak "normal")." " // {
+              # pin current file as main + open an extra preview on a random port
+              o = [
+                '':lsp-workspace-command tinymist.pinMain "%sh{realpath %{buffer_name}}"''
+                '':lsp-workspace-command tinymist.doStartPreview ["--data-plane-host=127.0.0.1:0", "--invert-colors=never", "--open"]''
+              ];
+            };
           };
-          Z = {
-            g = "align_view_top";
-            n = "scroll_down";
-            e = "scroll_up";
-          };
-
-          g = {
-            d = "goto_file_start";
-            f = "goto_last_line";
-            t = "goto_file";
-            i = "goto_line_end";
-            r = "goto_first_nonwhitespace";
-            g = "goto_window_top";
-            s = "goto_definition";
-            j = "goto_type_definition";
-            p = "goto_reference";
-            u = "goto_implementation";
-            k = "goto_next_buffer";
-            ";" = "goto_previous_buffer";
-          };
-
-          m = {
-            r = "surround_add";
-            p = "surround_replace";
-            s = "surround_delete";
-            u = "select_textobject_inner";
-          };
-
-          C-w = {
-            r = "hsplit";
-            t = "goto_file";
-            T = "goto_file";
-            n = "jump_view_down";
-            e = "jump_view_up";
-            i = "jump_view_right";
-          };
-
-          " " = {
-            t = "file_picker";
-            r = "symbol_picker";
-            R = "workspace_symbol_picker";
-            p = "rename_symbol";
-            ";" = "paste_clipboard_after";
-            ":" = "paste_clipboard_before";
-            j = "yank_joined_to_clipboard";
-            J = "yank_main_selection_to_clipboard";
-            P = "replace_selections_with_clipboard";
-            o = '':lsp-workspace-command tinymist.pinMain "%sh{realpath %{buffer_name}}"'';
-          };
-
-          "[" = {
-            s = "goto_prev_diag";
-            S = "goto_first_diag";
-            t = "goto_prev_function";
-            g = "goto_prev_class";
-            G = "goto_prev_test";
-            ";" = "goto_prev_paragraph";
-            d = "goto_prev_change";
-            D = "goto_last_change";
-            "space" = "add_newline_above";
-          };
-
-          "]" = {
-            s = "goto_next_diag";
-            S = "goto_last_diag";
-            t = "goto_next_function";
-            g = "goto_next_class";
-            G = "goto_next_test";
-            ";" = "goto_next_paragraph";
-            d = "goto_next_change";
-            D = "goto_first_change";
-          };
+          select = colemak "select";
         };
-
-        select = {
-          n = "extend_line_down";
-          e = "extend_line_up";
-          i = "extend_char_right";
-          F = "extend_next_long_word_end";
-          f = "extend_next_word_end";
-          T = "extend_prev_char";
-          t = "extend_next_char";
-
-          r = "select_regex";
-          R = "split_selection";
-          o = "collapse_selection";
-          N = "join_selections";
-          E = "keep_selections";
-
-          p = "replace";
-          P = "replace_with_yanked";
-          u = "insert_mode";
-          L = "redo";
-          l = "undo";
-          j = "yank";
-          ";" = "paste_after";
-          ":" = "paste_before";
-          O = "command_mode";
-          s = "delete_selection";
-          y = "open_below";
-          Y = "open_above";
-
-          k = "search_next";
-          K = "search_prev";
-
-          z = {
-            g = "align_view_top";
-            n = "scroll_down";
-          };
-          Z = {
-            g = "align_view_top";
-            n = "scroll_down";
-          };
-          g = {
-            d = "goto_file_start";
-            f = "goto_last_line";
-            t = "goto_file";
-            i = "goto_line_end";
-            r = "goto_first_nonwhitespace";
-            g = "goto_window_top";
-            s = "goto_definition";
-            j = "goto_type_definition";
-            p = "goto_reference";
-            u = "goto_implementation";
-            k = "goto_next_buffer";
-            ";" = "goto_previous_buffer";
-          };
-          m = {
-            r = "surround_add";
-            p = "surround_replace";
-            s = "surround_delete";
-            u = "select_textobject_inner";
-          };
-          C-w = {
-            r = "hsplit";
-            t = "goto_file";
-            T = "goto_file";
-            n = "jump_view_down";
-            e = "jump_view_up";
-            i = "jump_view_right";
-          };
-          " " = {
-            t = "file_picker";
-            e = "hover";
-            r = "symbol_picker";
-            R = "workspace_symbol_picker";
-            p = "rename_symbol";
-            ";" = "paste_clipboard_after";
-            ":" = "paste_clipboard_before";
-            j = "yank_joined_to_clipboard";
-            J = "yank_main_selection_to_clipboard";
-            P = "replace_selections_with_clipboard";
-          };
-        };
-      };
     };
   };
 }
