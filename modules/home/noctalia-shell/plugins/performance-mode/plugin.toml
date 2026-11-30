@@ -1,0 +1,16 @@
+id = "black-don-os/performance-mode"
+name = "Performance Mode"
+version = "1.0.0"
+plugin_api = 3
+author = "black-don-os"
+license = "MIT"
+icon = "flame"
+description = "Toggle auto-cpufreq performance mode from the bar or Control Center."
+
+[[widget]]
+id = "bar"
+entry = "widget.luau"
+
+[[shortcut]]
+id = "toggle"
+entry = "shortcut.luau"

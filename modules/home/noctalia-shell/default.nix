@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  inputs,
   host,
   ...
 }:
@@ -12,592 +11,516 @@ let
   enableNoctalia = barChoice == "noctalia";
   wallpapersPkg = pkgs.fetchzip {
     url = "https://files.simplykyle.eu.org/raw/wallpapers.zip";
-    hash = "sha256-OjrxBVPZzj1jfdQ2877YSLlFtI9FRMUHhq+MWBmN5RM="; # Nix will ask for this
+    hash = "sha256-OjrxBVPZzj1jfdQ2877YSLlFtI9FRMUHhq+MWBmN5RM=";
   };
 in
 {
-  imports = lib.optionals enableNoctalia [
-    inputs.noctalia.homeModules.default
-  ];
-
   config = lib.mkIf enableNoctalia {
     programs.waybar.enable = lib.mkForce false;
-    home.packages = [ inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default ];
-    home.file.".config/noctalia/wallpapers".source = wallpapersPkg;
-    home.file.".config/noctalia/plugins/niri-fast-mode".source = ./plugins/niri-fast-mode;
 
-    home.file.".config/noctalia/settings.json.template" = {
-      text = builtins.toJSON {
-        appLauncher = {
-          customLaunchPrefix = "";
-          customLaunchPrefixEnabled = false;
-          enableClipPreview = true;
-          enableClipboardHistory = false;
-          iconMode = "tabler";
-          ignoreMouseInput = false;
-          pinnedExecs = [ ];
-          position = "center";
-          showCategories = true;
-          sortByMostUsed = true;
-          terminalCommand = "xterm -e";
-          useApp2Unit = false;
-          viewMode = "list";
+    home.file.".config/noctalia/wallpapers".source = wallpapersPkg;
+
+    # Local Noctalia v5 Luau plugins (discovered automatically via the built-in local source)
+    xdg.dataFile."noctalia/plugins/niri-fast-mode".source = ./plugins/niri-fast-mode;
+    xdg.dataFile."noctalia/plugins/performance-mode".source = ./plugins/performance-mode;
+
+    programs.noctalia = {
+      enable = true;
+      package = pkgs.noctalia;
+      checkConfig = true;
+
+      settings = {
+        accessibility = {
+          ui_scale = 1.2;
+          font_scale = 1.0;
+          high_contrast = false;
         };
-        audio = {
-          cavaFrameRate = 165;
-          externalMixer = "pwvucontrol || pavucontrol";
-          mprisBlacklist = [ ];
-          preferredPlayer = "mpv";
-          visualizerType = "linear";
-          volumeOverdrive = false;
-          volumeStep = 5;
-        };
-        bar = {
-          backgroundOpacity = 1;
-          capsuleOpacity = 1;
-          density = "spacious";
-          exclusive = true;
-          floating = true;
-          marginHorizontal = 0.25;
-          marginVertical = 0.25;
-          monitors = [ ];
-          outerCorners = true;
-          position = "top";
-          showCapsule = true;
-          showOutline = false;
-          useSeparateOpacity = false;
-          widgets = {
-            center = [
-              {
-                customFont = "";
-                formatHorizontal = "h:mm AP, MMM dd";
-                formatVertical = "HH mm - dd MM";
-                id = "Clock";
-                tooltipFormat = "HH:mm ddd, MMM dd";
-                useCustomFont = false;
-                usePrimaryColor = true;
-              }
-            ];
-            left = [
-              {
-                characterCount = 2;
-                colorizeIcons = false;
-                enableScrollWheel = true;
-                followFocusedScreen = false;
-                groupedBorderOpacity = 1;
-                hideUnoccupied = false;
-                iconScale = 0.8;
-                id = "Workspace";
-                labelMode = "index";
-                showApplications = false;
-                showLabelsOnlyWhenOccupied = true;
-                unfocusedIconsOpacity = 1;
-              }
-              {
-                colorizeIcons = false;
-                hideMode = "hidden";
-                id = "ActiveWindow";
-                maxWidth = 300;
-                scrollingMode = "hover";
-                showIcon = true;
-                useFixedWidth = false;
-              }
-              {
-                hideMode = "hidden";
-                hideWhenIdle = false;
-                id = "MediaMini";
-                maxWidth = 250;
-                scrollingMode = "always";
-                showAlbumArt = true;
-                showArtistFirst = true;
-                showProgressRing = true;
-                showVisualizer = false;
-                useFixedWidth = false;
-                visualizerType = "linear";
-              }
-            ];
-            right = [
-              {
-                blacklist = [ ];
-                colorizeIcons = false;
-                drawerEnabled = true;
-                hidePassive = false;
-                id = "Tray";
-                pinned = [ ];
-              }
-              {
-                compactMode = true;
-                diskPath = "/";
-                id = "SystemMonitor";
-                showCpuTemp = true;
-                showCpuUsage = true;
-                showDiskUsage = false;
-                showGpuTemp = false;
-                showLoadAverage = false;
-                showMemoryAsPercent = false;
-                showMemoryUsage = true;
-                showNetworkStats = false;
-                useMonospaceFont = true;
-                usePrimaryColor = false;
-              }
-              {
-                hideWhenZero = true;
-                id = "NotificationHistory";
-                showUnreadBadge = true;
-              }
-              {
-                displayMode = "onhover";
-                id = "Volume";
-              }
-              {
-                colorizeDistroLogo = false;
-                colorizeSystemIcon = "none";
-                customIconPath = "/home/don/black-don-os/modules/home/fastfetch/blackdontrans.png";
-                enableColorization = false;
-                icon = "noctalia";
-                id = "ControlCenter";
-                useDistroLogo = false;
-              }
-            ];
+
+        shell = {
+          lang = "en";
+          font_family = "DejaVu Sans Mono";
+          corner_radius_scale = 0.5;
+          card_borders = false;
+          telemetry_enabled = false;
+          setup_wizard_enabled = false;
+          settings_show_advanced = true;
+          settings_window_translucent = true;
+          avatar_path = "${../fastfetch/blackdontrans.png}";
+          circular_avatar = true;
+          clipboard_enabled = true;
+          clipboard_auto_paste = "off";
+
+          animation = {
+            enabled = true;
+            speed = 1.0;
           };
-        };
-        brightness = {
-          brightnessStep = 5;
-          enableDdcSupport = false;
-          enforceMinimum = true;
-        };
-        calendar = {
-          cards = [
-            {
-              enabled = true;
-              id = "calendar-header-card";
-            }
-            {
-              enabled = true;
-              id = "calendar-month-card";
-            }
-            {
-              enabled = true;
-              id = "timer-card";
-            }
-            {
-              enabled = true;
-              id = "weather-card";
-            }
-          ];
-        };
-        colorSchemes = {
-          darkMode = true;
-          generateTemplatesForPredefined = true;
-          manualSunrise = "06:30";
-          manualSunset = "18:30";
-          matugenSchemeType = "scheme-fruit-salad";
-          predefinedScheme = "Rose Pine";
-          schedulingMode = "off";
-          useWallpaperColors = false;
-        };
-        controlCenter = {
-          cards = [
-            {
-              enabled = true;
-              id = "profile-card";
-            }
-            {
-              enabled = true;
-              id = "shortcuts-card";
-            }
-            {
-              enabled = true;
-              id = "audio-card";
-            }
-            {
-              enabled = true;
-              id = "weather-card";
-            }
-            {
-              enabled = true;
-              id = "media-sysmon-card";
-            }
-            {
-              enabled = false;
-              id = "brightness-card";
-            }
-          ];
-          diskPath = "/";
-          position = "center";
-          shortcuts = {
-            left = [
-              {
-                id = "WiFi";
-              }
-              {
-                id = "Bluetooth";
-              }
-              {
-                id = "ScreenRecorder";
-              }
-              {
-                id = "WallpaperSelector";
-              }
-            ];
-            right = [
-              {
-                id = "Notifications";
-              }
-              {
-                id = "NoctaliaPerformance";
-              }
-              {
-                id = "KeepAwake";
-              }
-              {
-                id = "NightLight";
-              }
-              {
-                id = "plugin:niri-fast-mode";
-              }
-            ];
+
+          shadow = {
+            direction = "down_right";
+            alpha = 0.55;
           };
-        };
-        desktopWidgets = {
-          enabled = false;
-          gridSnap = false;
-          monitorWidgets = [ ];
-        };
-        dock = {
-          animationSpeed = 1;
-          backgroundOpacity = 1;
-          colorizeIcons = true;
-          deadOpacity = 0.6;
-          displayMode = "exclusive";
-          enabled = true;
-          floatingRatio = 1;
-          inactiveIndicators = false;
-          monitors = [ "DP-1" ];
-          onlySameOutput = true;
-          pinnedApps = [ ];
-          pinnedStatic = false;
-          size = 1;
-        };
-        general = {
-          allowPanelsOnScreenWithoutBar = true;
-          animationDisabled = false;
-          animationSpeed = 1;
-          avatarImage = "/home/don/black-don-os/modules/home/fastfetch/blackdontrans.png";
-          boxRadiusRatio = 1;
-          compactLockScreen = false;
-          dimmerOpacity = 0.2;
-          enableShadows = true;
-          forceBlackScreenCorners = false;
-          iRadiusRatio = 1;
-          language = "en";
-          lockOnSuspend = true;
-          radiusRatio = 0.5;
-          scaleRatio = 1.2;
-          screenRadiusRatio = 1;
-          shadowDirection = "bottom_right";
-          shadowOffsetX = 2;
-          shadowOffsetY = 3;
-          showHibernateOnLockScreen = true;
-          showScreenCorners = false;
-          showSessionButtonsOnLockScreen = true;
-        };
-        hooks = {
-          darkModeChange = "";
-          enabled = true;
-          performanceModeDisabled = "sudo -n /run/current-system/sw/bin/auto-cpufreq --force=reset";
-          performanceModeEnabled = "sudo -n /run/current-system/sw/bin/auto-cpufreq --force=performance";
-          screenLock = "";
-          screenUnlock = "";
-          wallpaperChange = "";
-        };
-        "location" = {
-          analogClockInCalendar = false;
-          firstDayOfWeek = -1;
-          name = "Taoyuan, Taiwan";
-          showCalendarEvents = true;
-          showCalendarWeather = true;
-          showWeekNumberInCalendar = false;
-          use12hourFormat = false;
-          useFahrenheit = false;
-          weatherEnabled = true;
-          weatherShowEffects = true;
-        };
-        network = {
-          bluetoothDetailsViewMode = "grid";
-          bluetoothHideUnnamedDevices = false;
-          bluetoothRssiPollIntervalMs = 10000;
-          bluetoothRssiPollingEnabled = false;
-          wifiDetailsViewMode = "grid";
-          wifiEnabled = true;
-        };
-        nightLight = {
-          autoSchedule = true;
-          dayTemp = "6500";
-          enabled = false;
-          forced = false;
-          manualSunrise = "06:30";
-          manualSunset = "18:30";
-          nightTemp = "4000";
-        };
-        notifications = {
-          backgroundOpacity = 1;
-          criticalUrgencyDuration = 15;
-          enableKeyboardLayoutToast = true;
-          enabled = true;
-          "location" = "top_right";
-          lowUrgencyDuration = 3;
-          monitors = [ ];
-          normalUrgencyDuration = 8;
-          overlayLayer = true;
-          respectExpireTimeout = false;
-          saveToHistory = {
-            critical = true;
-            low = true;
-            normal = true;
-          };
-          sounds = {
-            criticalSoundFile = "";
+
+          screen_corners = {
             enabled = false;
-            excludedApps = "discord,firefox,chrome,chromium,edge";
-            lowSoundFile = "";
-            normalSoundFile = "";
-            separateSounds = false;
-            volume = 0.5;
+          };
+
+          # Keep all shell panels as Wayland layer-shell overlays/attached surfaces
+          panel = {
+            transparency_mode = "glass";
+            borders = false;
+            shadow = true;
+            floating_layer = "overlay";
+            launcher_placement = "floating";
+            launcher_position = "center";
+            clipboard_placement = "floating";
+            clipboard_position = "center";
+            control_center_placement = "floating";
+            control_center_position = "center";
+            wallpaper_placement = "attached";
+            session_placement = "floating";
+            session_position = "center";
+          };
+
+          launcher = {
+            colorize_icons = false;
+            categories = true;
+            sort_by_usage = true;
+            track_usage = true;
+            ignore_mouse = false;
+            app_grid = false;
+            pinned = [ ];
+            auto_paste = "off";
+            providers = {
+              session = {
+                prefix = "session";
+                global = true;
+              };
+              windows = {
+                prefix = "win";
+              };
+            };
+          };
+
+          mpris = {
+            blacklist = [ ];
+          };
+
+          session = {
+            grid = true;
+            grid_columns = 3;
+            show_shortcuts = true;
+            actions = [
+              {
+                action = "lock";
+                enabled = true;
+                shortcut = "1";
+                countdown_seconds = 10;
+              }
+              {
+                action = "suspend";
+                enabled = true;
+                shortcut = "2";
+                countdown_seconds = 10;
+              }
+              {
+                action = "command";
+                label = "Hibernate";
+                glyph = "moon";
+                command = "systemctl hibernate";
+                enabled = true;
+                shortcut = "3";
+                countdown_seconds = 10;
+              }
+              {
+                action = "reboot";
+                enabled = true;
+                shortcut = "4";
+                countdown_seconds = 10;
+              }
+              {
+                action = "logout";
+                enabled = true;
+                shortcut = "5";
+                countdown_seconds = 10;
+              }
+              {
+                action = "shutdown";
+                enabled = true;
+                shortcut = "6";
+                countdown_seconds = 10;
+                variant = "destructive";
+              }
+              {
+                action = "reboot_uefi";
+                enabled = true;
+                shortcut = "7";
+                countdown_seconds = 10;
+              }
+            ];
           };
         };
-        osd = {
-          autoHideMs = 2000;
-          backgroundOpacity = 1;
-          enabled = true;
-          enabledTypes = [
-            0
-            1
-            2
-            4
-          ];
-          "location" = "top_right";
-          monitors = [ ];
-          overlayLayer = true;
+
+        theme = {
+          mode = "dark";
+          source = "builtin";
+          builtin = "Rosé Pine";
+          wallpaper_scheme = "m3-tonal-spot";
+          sync_color_scheme = false;
+
+          templates = {
+            enable_builtin_templates = false;
+            builtin_ids = [ ];
+            enable_community_templates = true;
+            community_ids = [ "discord" ];
+          };
         };
-        screenRecorder = {
-          audioCodec = "opus";
-          audioSource = "default_output";
-          colorRange = "limited";
-          copyToClipboard = false;
-          directory = "";
-          frameRate = 60;
-          quality = "very_high";
-          showCursor = true;
-          videoCodec = "vp9";
-          videoSource = "portal";
-        };
-        sessionMenu = {
-          countdownDuration = 10000;
-          enableCountdown = true;
-          largeButtonsLayout = "grid";
-          largeButtonsStyle = false;
-          position = "center";
-          powerOptions = [
-            {
-              action = "lock";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-            {
-              action = "suspend";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-            {
-              action = "hibernate";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-            {
-              action = "reboot";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-            {
-              action = "logout";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-            {
-              action = "shutdown";
-              command = "";
-              countdownEnabled = true;
-              enabled = true;
-            }
-          ];
-          showHeader = true;
-          showNumberLabels = true;
-        };
-        settingsVersion = 37;
-        systemMonitor = {
-          cpuCriticalThreshold = 90;
-          cpuPollingInterval = 3000;
-          cpuWarningThreshold = 80;
-          criticalColor = "";
-          diskCriticalThreshold = 90;
-          diskPollingInterval = 3000;
-          diskWarningThreshold = 80;
-          enableDgpuMonitoring = false;
-          externalMonitor = "resources || missioncenter || jdsystemmonitor || corestats || system-monitoring-center || gnome-system-monitor || plasma-systemmonitor || mate-system-monitor || ukui-system-monitor || deepin-system-monitor || pantheon-system-monitor";
-          gpuCriticalThreshold = 90;
-          gpuPollingInterval = 3000;
-          gpuWarningThreshold = 80;
-          loadAvgPollingInterval = 3000;
-          memCriticalThreshold = 90;
-          memPollingInterval = 3000;
-          memWarningThreshold = 80;
-          networkPollingInterval = 3000;
-          tempCriticalThreshold = 90;
-          tempPollingInterval = 3000;
-          tempWarningThreshold = 80;
-          useCustomColors = false;
-          warningColor = "";
-        };
-        templates = {
-          alacritty = false;
-          cava = false;
-          code = false;
-          discord = true;
-          emacs = false;
-          enableUserTemplates = false;
-          foot = false;
-          fuzzel = false;
-          ghostty = false;
-          gtk = false;
-          helix = false;
-          hyprland = false;
-          kcolorscheme = false;
-          kitty = false;
-          mango = false;
-          niri = false;
-          pywalfox = false;
-          qt = false;
-          spicetify = false;
-          telegram = false;
-          vicinae = false;
-          walker = false;
-          wezterm = false;
-          yazi = false;
-          zed = false;
-        };
-        ui = {
-          boxBorderEnabled = false;
-          fontDefault = "FiraCode Nerd Font";
-          fontDefaultScale = 1;
-          fontFixed = "DejaVu Sans Mono";
-          fontFixedScale = 1;
-          panelBackgroundOpacity = 0.93;
-          panelsAttachedToBar = true;
-          settingsPanelMode = "attached";
-          tooltipsEnabled = true;
-        };
+
         wallpaper = {
-          directory = "${config.home.homeDirectory}/.config/noctalia/wallpapers";
-          enableMultiMonitorDirectories = false;
           enabled = true;
-          fillColor = "#000000";
-          fillMode = "crop";
-          hideWallpaperFilenames = false;
-          monitorDirectories = [ ];
-          overviewEnabled = true;
-          panelPosition = "follow_bar";
-          randomEnabled = true;
-          randomIntervalSec = 300;
-          recursiveSearch = false;
-          setWallpaperOnAllMonitors = true;
-          solidColor = "#1a1a2e";
-          transitionDuration = 5000;
-          transitionEdgeSmoothness = 0.05;
-          transitionType = "disc";
-          useSolidColor = false;
-          useWallhaven = false;
-          wallhavenApiKey = "";
-          wallhavenCategories = "111";
-          wallhavenOrder = "desc";
-          wallhavenPurity = "100";
-          wallhavenQuery = "";
-          wallhavenRatios = "";
-          wallhavenResolutionHeight = "";
-          wallhavenResolutionMode = "atleast";
-          wallhavenResolutionWidth = "";
-          wallhavenSorting = "relevance";
-          wallpaperChangeMode = "random";
+          directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+          fill_mode = "crop";
+          fill_color = "#000000";
+          transition = [ "disc" ];
+          transition_duration = 5000;
+          edge_smoothness = 0.05;
+          sync_transitions = true;
+
+          automation = {
+            enabled = false;
+            interval_seconds = 300;
+            order = "random";
+            recursive = false;
+          };
+        };
+
+        backdrop = {
+          enabled = true;
+          blur_intensity = 0.4;
+          tint_intensity = 0.6;
+        };
+
+        bar = {
+          order = [ "main" ];
+          main = {
+            position = "top";
+            layer = "auto";
+            thickness = 40;
+            background_opacity = 1.0;
+            compositor_blur = true;
+            border_width = 0.0;
+            radius = 12;
+            margin_ends = 5;
+            margin_edge = 5;
+            padding = 10;
+            widget_spacing = 6;
+            scale = 1.0;
+            font_scale = 1.0;
+            shadow = true;
+            auto_hide = false;
+            show_on_workspace_switch = true;
+            reserve_space = true;
+            capsule = true;
+            capsule_opacity = 1.0;
+
+            start = [
+              "workspaces"
+              "active_window"
+              "media"
+            ];
+            center = [ "clock" ];
+            end = [
+              "tray"
+              "group:sysmon"
+              "notifications"
+              "volume"
+              "control-center"
+              "battery"
+              "performance"
+            ];
+
+            capsule_group = [
+              {
+                id = "sysmon";
+                members = [
+                  "cpu"
+                  "temp"
+                  "ram"
+                ];
+                opacity = 1.0;
+                padding = 6.0;
+                widget_spacing = 8;
+              }
+            ];
+
+            dead_zone = {
+              actions = {
+                right = "panel-toggle control-center";
+              };
+            };
+          };
+        };
+
+        widget = {
+          clock = {
+            format = "{:%-I:%M %p, %b %d}";
+            vertical_format = "{:%H\n%M\n%d\n%m}";
+            tooltip_format = "{:%H:%M %a, %b %d}";
+          };
+
+          workspaces = {
+            colorize_icons = false;
+            style = "regular";
+            show_labels = true;
+            label_source = "id";
+            max_label_chars = 2;
+            labels_only_when_occupied = true;
+            hide_when_empty = false;
+            focused_color = "primary";
+            occupied_color = "secondary";
+            empty_color = "secondary";
+            font_weight = 700;
+          };
+
+          active_window = {
+            colorize_icons = false;
+            max_length = 300;
+            title_scroll = "on_hover";
+            display = "icon_and_text";
+            show_empty_label = false;
+          };
+
+          media = {
+            artist_first = true;
+            hide_album_art = false;
+            max_length = 250;
+            title_scroll = "always";
+            hide_when_no_media = true;
+            hide_when_idle = false;
+          };
+
+          tray = {
+            colorize_icons = false;
+            drawer = true;
+            hide_passive = false;
+            hidden = [ ];
+            pinned = [ ];
+          };
+
+          cpu = {
+            type = "sysmon";
+            stat = "cpu_usage";
+            visualization = "none";
+            show_value = true;
+            show_glyph = true;
+          };
+
+          temp = {
+            type = "sysmon";
+            stat = "cpu_temp";
+            visualization = "none";
+            show_value = true;
+            show_glyph = true;
+          };
+
+          ram = {
+            type = "sysmon";
+            stat = "ram_used";
+            visualization = "none";
+            show_value = true;
+            show_glyph = true;
+          };
+
+          notifications = {
+            hide_when_no_unread = true;
+          };
+
+          volume = {
+            device = "output";
+            show_glyph = true;
+            show_label = true;
+            peek = true;
+            actions = {
+              middle = "exec pwvucontrol || pavucontrol";
+            };
+          };
+
+          control-center = {
+            glyph = "noctalia";
+          };
+
+          battery = {
+            device = "auto";
+            display_mode = "graphic";
+            show_label = true;
+          };
+
+          performance = {
+            type = "black-don-os/performance-mode:bar";
+          };
+        };
+
+        dock = {
+          enabled = true;
+          position = "bottom";
+          auto_hide = true;
+          reserve_space = false;
+          layer = "top";
+          margin_edge = 8;
+          background_opacity = 1.0;
+          compositor_blur = true;
+          border_width = 0.0;
+          shadow = true;
+          colorize_icons = true;
+          active_monitor_only = true;
+          pinned = [ ];
+          launcher_position = "none";
+          show_dots = false;
+        };
+
+        desktop_widgets = {
+          enabled = false;
+        };
+
+        control_center = {
+          show_avatar_border = true;
+          calendar = {
+            show_events_card = true;
+            show_week_numbers = false;
+          };
+          media = {
+            show_visualizer = true;
+          };
+          shortcuts = [
+            { type = "wifi"; }
+            { type = "bluetooth"; }
+            { type = "wallpaper"; }
+            { type = "notification"; }
+            { type = "nightlight"; }
+            { type = "black-don-os/niri-fast-mode:toggle"; }
+          ];
+        };
+
+        notification = {
+          enable_daemon = true;
+          position = "top_right";
+          layer = "overlay";
+          background_opacity = 0.67;
+          border = false;
+          keep_dismissed_in_history = false;
+        };
+
+        osd = {
+          position = "top_right";
+          hide_delay_ms = 2000;
+          background_opacity = 1.0;
+          border = false;
+          kinds = {
+            volume = true;
+            volume_output = true;
+            volume_input = true;
+            brightness = true;
+            keyboard_layout = true;
+          };
+        };
+
+        lockscreen = {
+          enabled = true;
+          lock_before_suspend = true;
+          blur_intensity = 0.0;
+          tint_intensity = 0.0;
+        };
+
+        idle = {
+          pre_action_fade_seconds = 5.0;
+          behavior = {
+            screen-off = {
+              timeout = 600;
+              action = "screen_off";
+              enabled = true;
+            };
+            lock = {
+              timeout = 660;
+              action = "lock";
+              enabled = true;
+            };
+          };
+        };
+
+        location = {
+          auto_locate = false;
+          address = "Taoyuan, Taiwan";
+        };
+
+        weather = {
+          enabled = true;
+          unit = "celsius";
+          effects = true;
+        };
+
+        nightlight = {
+          enabled = false;
+          force = false;
+          temperature_day = 6500;
+          temperature_night = 4000;
+        };
+
+        audio = {
+          enable_overdrive = false;
+          enable_sounds = false;
+          sound_volume = 0.5;
+          spectrum_frame_rate = 165;
+        };
+
+        bluetooth = {
+          connect_when_enabled = true;
+        };
+
+        brightness = {
+          enable_ddcutil = false;
+        };
+
+        system.monitor = {
+          enabled = true;
+          cpu_poll_seconds = 3.0;
+          memory_poll_seconds = 3.0;
+          network_poll_seconds = 3.0;
+          disk_poll_seconds = 3.0;
+          gpu_poll_seconds = 3.0;
+          cpu_usage_activity_threshold = 80;
+          cpu_usage_critical_threshold = 90;
+          cpu_temp_activity_threshold = 80;
+          cpu_temp_critical_threshold = 90;
+          ram_pct_activity_threshold = 80;
+          ram_pct_critical_threshold = 90;
+          swap_pct_activity_threshold = 80;
+          swap_pct_critical_threshold = 90;
+          disk_used_pct_activity_threshold = 80;
+          disk_used_pct_critical_threshold = 90;
+          gpu_temp_activity_threshold = 80;
+          gpu_temp_critical_threshold = 90;
+        };
+
+        plugins = {
+          enabled = [
+            "black-don-os/niri-fast-mode"
+            "black-don-os/performance-mode"
+          ];
+          auto_update = "none";
         };
       };
     };
 
-    home.activation.noctaliaSettingsInit = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      SETTINGS_FILE="$HOME/.config/noctalia/settings.json"
-      TEMPLATE_FILE="$HOME/.config/noctalia/settings.json.template"
-
-      if [ ! -f "$SETTINGS_FILE" ] || [ -L "$SETTINGS_FILE" ]; then
-        $DRY_RUN_CMD rm -f "$SETTINGS_FILE"
-        $DRY_RUN_CMD cp "$TEMPLATE_FILE" "$SETTINGS_FILE"
-        $DRY_RUN_CMD chmod 644 "$SETTINGS_FILE"
-      fi
-    '';
-
-    home.activation.noctaliaFastModePlugin = lib.hm.dag.entryAfter [ "noctaliaSettingsInit" ] ''
-      PLUGINS_FILE="$HOME/.config/noctalia/plugins.json"
-      SETTINGS_FILE="$HOME/.config/noctalia/settings.json"
-      TMP_FILE="$(mktemp)"
-
-      if [ -f "$PLUGINS_FILE" ]; then
-        ${pkgs.jq}/bin/jq \
-          '.version = (.version // 2) |
-           .sources = (.sources // []) |
-           .states = (.states // {}) |
-           .states["niri-fast-mode"] = { "enabled": true, "sourceUrl": "local" }' \
-          "$PLUGINS_FILE" > "$TMP_FILE"
-      else
-        ${pkgs.jq}/bin/jq -n \
-          '{ "version": 2, "sources": [], "states": { "niri-fast-mode": { "enabled": true, "sourceUrl": "local" } } }' \
-          > "$TMP_FILE"
-      fi
-      $DRY_RUN_CMD mv "$TMP_FILE" "$PLUGINS_FILE"
-
-      if [ -f "$SETTINGS_FILE" ]; then
-        TMP_FILE="$(mktemp)"
-        ${pkgs.jq}/bin/jq '
-          def has_fast_mode:
-            [(.controlCenter.shortcuts.left // [])[],
-             (.controlCenter.shortcuts.right // [])[]] |
-            any(.id == "plugin:niri-fast-mode");
-          if has_fast_mode then .
-          else
-            .controlCenter.shortcuts.right += [{ "id": "plugin:niri-fast-mode" }]
-          end' "$SETTINGS_FILE" > "$TMP_FILE"
-        $DRY_RUN_CMD mv "$TMP_FILE" "$SETTINGS_FILE"
-      fi
-    '';
-
-    home.activation.noctaliaWarning = lib.hm.dag.entryAfter [ "noctaliaFastModePlugin" ] ''
+    home.activation.noctaliaWarning = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       $DRY_RUN_CMD echo ""
       $DRY_RUN_CMD echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-      $DRY_RUN_CMD echo "🌙 Noctalia Shell is ENABLED"
+      $DRY_RUN_CMD echo "🌙 Noctalia v5 is ENABLED"
       $DRY_RUN_CMD echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
       $DRY_RUN_CMD echo ""
       $DRY_RUN_CMD echo "⚠️  Waybar has been automatically disabled"
       $DRY_RUN_CMD echo ""
-      $DRY_RUN_CMD echo "📝 Configuration: ~/.config/noctalia/settings.json (GUI-editable)"
-      $DRY_RUN_CMD echo "🎨 Settings synced from GUI (use ./sync-from-gui.py to update)"
-      $DRY_RUN_CMD echo "✏️  All GUI changes persist across reboots"
-      $DRY_RUN_CMD echo ""
-      $DRY_RUN_CMD echo "💡 To update Nix template from GUI changes:"
-      $DRY_RUN_CMD echo "   cd modules/home/noctalia-shell && ./sync-from-gui.py"
-      $DRY_RUN_CMD echo ""
-      $DRY_RUN_CMD echo "📚 Docs: https://docs.noctalia.dev"
+      $DRY_RUN_CMD echo "📝 Declarative base: ~/.config/noctalia/config.toml"
+      $DRY_RUN_CMD echo "✏️  GUI overrides:    ~/.local/state/noctalia/settings.toml"
+      $DRY_RUN_CMD echo "📚 Docs: https://docs.noctalia.dev/noctalia/"
       $DRY_RUN_CMD echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
       $DRY_RUN_CMD echo ""
     '';

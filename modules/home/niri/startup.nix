@@ -10,7 +10,7 @@ let
   # Note: waybar and dms are handled by systemd services, not spawn-at-startup
   barStartupCommand =
     if barChoice == "noctalia" then
-      ''spawn-at-startup "noctalia-shell"''
+      ''spawn-at-startup "noctalia"''
     else
       "// ${barChoice} started via systemd service";
 in

@@ -118,6 +118,10 @@ in
         skip-at-startup
     }
 
+    debug {
+        honor-xdg-activation-with-invalid-serial
+    }
+
     prefer-no-csd
 
     screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"

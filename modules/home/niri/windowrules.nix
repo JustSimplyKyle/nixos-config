@@ -73,4 +73,13 @@
       open-floating true
       open-focused true
   }
+
+  // Noctalia v5 Settings is an xdg-toplevel window (all other shell surfaces are layer-shell overlays);
+  // keep it floating so it doesn't tile into workspaces.
+  window-rule {
+      match app-id=r#"^dev\.noctalia\.Noctalia$"#
+      open-floating true
+      default-column-width { fixed 1080; }
+      default-window-height { fixed 920; }
+  }
 ''

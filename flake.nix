@@ -37,10 +37,6 @@
       url = "github:outfoxxed/quickshell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    noctalia = {
-      url = "github:noctalia-dev/noctalia-shell?ref=v4.7.7";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     direnv-instant.url = "github:Mic92/direnv-instant";
     jellarr.url = "github:venkyr77/jellarr";
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";

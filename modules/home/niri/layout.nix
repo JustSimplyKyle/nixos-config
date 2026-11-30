@@ -198,7 +198,7 @@
 }
 
 layer-rule {
-  match namespace="^noctalia-overview*"
+  match namespace="^noctalia-backdrop"
   place-within-backdrop true
 }
 
@@ -224,10 +224,18 @@ window-rule {
   }
 }
 
-/* Noctalia: blur everywhere without xray for a better look */
+/* Noctalia v5: blur without xray on shell surfaces for a cleaner look */
 layer-rule {
-  match namespace="^noctalia-(background|launcher-overlay|dock)-.*$"
+  match namespace="^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
   background-effect {
+    xray false
+  }
+}
+
+layer-rule {
+  match namespace="^noctalia-window-switcher$"
+  background-effect {
+    blur true
     xray false
   }
 }

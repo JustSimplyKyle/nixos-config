@@ -1,0 +1,12 @@
+id = "black-don-os/niri-fast-mode"
+name = "Niri Fast Mode"
+version = "2.0.0"
+plugin_api = 3
+author = "black-don-os"
+license = "MIT"
+icon = "rocket"
+description = "Toggle Niri animations, blur, and window opacity for maximum performance."
+
+[[shortcut]]
+id = "toggle"
+entry = "shortcut.luau"

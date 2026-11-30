@@ -13,7 +13,7 @@ let
   # Determine launcher command based on barChoice
   launcherCommand =
     if barChoice == "noctalia" then
-      ''"noctalia-shell" "ipc" "call" "launcher" "toggle"''
+      ''"noctalia" "msg" "panel-toggle" "launcher"''
     else if barChoice == "dms" then
       ''"${dmsPath}" "ipc" "call" "spotlight" "toggle"''
     # waybar or default
@@ -26,13 +26,13 @@ let
       ''
                 // === Noctalia Controls ===
                 Mod+Comma {
-                    spawn "noctalia-shell" "ipc" "call" "settings" "toggle";
+                    spawn "noctalia" "msg" "settings-toggle";
                 }
                 Mod+Alt+S {
-                    spawn "noctalia-shell" "ipc" "call" "settings" "toggle";
+                    spawn "noctalia" "msg" "settings-toggle";
                 }
                 Mod+Shift+C {
-                    spawn "noctalia-shell" "ipc" "call" "controlCenter" "toggle";
+                    spawn "noctalia" "msg" "panel-toggle" "control-center";
                 }
                 XF86AudioRaiseVolume { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+"; } 
                 XF86AudioLowerVolume { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"; } 
@@ -260,7 +260,7 @@ in
 
         // === Noctalia Config Sync ===
         Ctrl+Shift+S {
-            spawn "sh" "-c" "/home/don/black-don-os/modules/home/noctalia-shell/sync-from-gui.py && notify-send 'Noctalia Config' 'Settings synced to Nix template' -i preferences-system";
+            spawn "sh" "-c" "${config.home.homeDirectory}/black-don-os/modules/home/noctalia-shell/sync-from-gui.py && notify-send 'Noctalia Config' 'Settings exported from GUI' -i preferences-system";
         }
 
         // === System Controls ===
