@@ -70,6 +70,7 @@ in
     ./mpv
     ./playlists.nix
     ./wallpaper-engine.nix
+    ./vesktop.nix
   ]
 
   ++ lib.optionals (defaultShell == "fish") [

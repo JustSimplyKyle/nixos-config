@@ -36,7 +36,6 @@ let
     ./cloudflare-warp.nix
     ./ai-code-editors.nix
     ./browsers-extra.nix
-    ./communication.nix
     ./gaming-support.nix
     ./greetd.nix
     ./ly.nix
