@@ -84,6 +84,7 @@ in
       codex
       claude-code
       cargo
+      antigravity-cli
     ]
     ++ lib.optionals (!headless) [
       inputs.pagecut.packages.${pkgs.stdenv.hostPlatform.system}.default
