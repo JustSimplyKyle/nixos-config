@@ -2,7 +2,7 @@ import concurrent.futures
 import contextlib
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from http.client import IncompleteRead
+from http.client import HTTPConnection, IncompleteRead
 import importlib.util
 from pathlib import Path
 import shutil
@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -18,11 +19,23 @@ spec = importlib.util.spec_from_file_location("proxy", Path(__file__).resolve().
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 DATA = bytes(range(256)) * (32 * 1024)  # 8 MiB, enough to exercise segmented downloads.
+SMALL_DATA = bytes(range(256)) * 64  # 16 KiB, below aria2 split threshold.
 INFO = "/" + "a" * 32 + ".narinfo"
 SIGNATURE = b"Sig: cache.example:unchanged-signature\n"
 
 
+class UpstreamServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+
 class Upstream(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        super().setup()
+        with self.server.guard:
+            self.server.connections += 1
+
     def do_HEAD(self):
         self.respond(True)
 
@@ -32,14 +45,26 @@ class Upstream(BaseHTTPRequestHandler):
     def respond(self, head):
         with self.server.guard:
             self.server.requests.append((self.command, self.path, self.headers.get("Range")))
+            drop = self.server.drop_next
+            self.server.drop_next = False
+        if drop:
+            self.close_connection = True
+            return
         if self.path == "/nix-cache-info":
             data = b"StoreDir: /nix/store\nWantMassQuery: 1\nPriority: 40\n"
         elif self.path == INFO:
             data = b"StorePath: /nix/store/" + b"a" * 32 + b"-example\nURL: " + self.server.nar_url + b"\n" + SIGNATURE
         elif self.path in ("/nar/object.nar.xz", "/nar/second.nar.xz"):
             data = DATA
+        elif self.path == "/nar/small.nar.xz":
+            data = SMALL_DATA
         else:
-            self.send_error(404)
+            body = b"Not Found\n"
+            self.send_response(404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if not head:
+                self.wfile.write(body)
             return
         start, end = 0, len(data) - 1
         requested = self.headers.get("Range")
@@ -85,8 +110,10 @@ class ProxyTests(unittest.TestCase):
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
         temporary = self.stack.enter_context(tempfile.TemporaryDirectory())
-        self.upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        self.upstream = UpstreamServer(("127.0.0.1", 0), Upstream)
         self.upstream.requests = []
+        self.upstream.connections = 0
+        self.upstream.drop_next = False
         self.upstream.guard = threading.Lock()
         self.upstream.download_gate = threading.Event()
         self.upstream.download_gate.set()
@@ -212,6 +239,51 @@ class ProxyTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             self.get("/nar/object.nar.xz")
         self.assertEqual(error.exception.code, 507)
+
+    def test_upstream_connection_reuse(self):
+        self.assertEqual(self.get("/nix-cache-info")[0], 200)
+        self.assertEqual(self.get(INFO)[0], 200)
+        with self.assertRaises(HTTPError) as error:
+            self.get("/" + "b" * 32 + ".narinfo")
+        self.assertEqual(error.exception.code, 404)
+        self.assertEqual(self.get("/nar/object.nar.xz", method="HEAD")[0], 200)
+        self.assertEqual(self.get("/nar/small.nar.xz")[1], SMALL_DATA)
+        self.assertEqual(self.upstream.connections, 1)
+
+    def test_stale_pooled_connection_retries(self):
+        self.assertEqual(self.get("/nix-cache-info")[0], 200)
+        self.assertEqual(self.upstream.connections, 1)
+        self.upstream.drop_next = True
+        self.assertIn(b"Priority: 10\n", self.get("/nix-cache-info")[1])
+        self.assertEqual(self.upstream.connections, 2)
+
+    def test_small_nar_downloads_directly_without_aria2(self):
+        self.cache.aria2 = shutil.which("false")
+        status, data, _ = self.get("/nar/small.nar.xz")
+        self.assertEqual((status, data), (200, SMALL_DATA))
+        self.assertEqual(len(list(self.cache.directory.glob("*.nar"))), 1)
+        requests = list(self.upstream.requests)
+        status, partial, headers = self.get("/nar/small.nar.xz", {"Range": "bytes=10-49"})
+        self.assertEqual((status, partial), (206, SMALL_DATA[10:50]))
+        self.assertEqual(headers["Content-Range"], f"bytes 10-49/{len(SMALL_DATA)}")
+        self.assertEqual(requests, self.upstream.requests)
+
+    def test_client_connection_kept_alive_across_404(self):
+        parsed = urlsplit(self.url)
+        client = HTTPConnection(parsed.hostname, parsed.port, timeout=10)
+        self.addCleanup(client.close)
+        client.request("GET", "/" + "b" * 32 + ".narinfo")
+        first = client.getresponse()
+        first.read()
+        self.assertEqual(first.status, 404)
+        self.assertFalse(first.will_close)
+        sock = client.sock
+        client.request("GET", "/nix-cache-info")
+        second = client.getresponse()
+        body = second.read()
+        self.assertEqual(second.status, 200)
+        self.assertIn(b"Priority: 10\n", body)
+        self.assertIs(client.sock, sock)
 
 
 if __name__ == "__main__":

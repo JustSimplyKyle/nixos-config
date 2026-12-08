@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -12,20 +13,25 @@ import re
 import shutil
 import secrets
 import socket
+import ssl
 import subprocess
 import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, urlopen
 
 
 LOG = logging.getLogger("aria2-nix-proxy")
 NARINFO = re.compile(r"/[0-9abcdfghijklmnpqrsvwxyz]{32}\.narinfo")
 NAR = re.compile(r"/nar/[A-Za-z0-9_./-]+")
 RANGE = re.compile(r"bytes=(\d*)-(\d*)")
+SMALL_NAR_THRESHOLD = 1024 * 1024
+
+
+def _origin(parsed):
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    return parsed.scheme, parsed.hostname, port
 
 
 class ProxyError(Exception):
@@ -40,7 +46,7 @@ class Download:
     def __init__(self, process, path, port, secret, gid, timeout, limit):
         self.process = process
         self.path = path
-        self.url = f"http://127.0.0.1:{port}/jsonrpc"
+        self.port = port
         self.secret = secret
         self.gid = gid
         self.deadline = time.monotonic() + timeout
@@ -50,6 +56,46 @@ class Download:
         self.complete = False
         self.position = 0
         self.handle = None
+        self.rpc = None
+
+    def _rpc_call(self, payload):
+        for attempt in range(2):
+            rpc_timeout = min(2, max(0.01, self.deadline - time.monotonic()))
+            reused = self.rpc is not None
+            try:
+                if self.rpc is None:
+                    self.rpc = http.client.HTTPConnection("127.0.0.1", self.port, timeout=rpc_timeout)
+                else:
+                    self.rpc.timeout = rpc_timeout
+                    if self.rpc.sock is not None:
+                        self.rpc.sock.settimeout(rpc_timeout)
+                self.rpc.request(
+                    "POST",
+                    "/jsonrpc",
+                    body=payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Connection": "keep-alive",
+                    },
+                )
+                response = self.rpc.getresponse()
+                body = response.read()
+                if response.will_close or not response.isclosed():
+                    self.rpc.close()
+                    self.rpc = None
+                if response.status != 200:
+                    raise ProxyError(502, "aria2 progress request failed")
+                return json.loads(body)
+            except ProxyError:
+                raise
+            except (http.client.HTTPException, OSError, TimeoutError, json.JSONDecodeError):
+                if self.rpc is not None:
+                    self.rpc.close()
+                    self.rpc = None
+                if reused and attempt == 0 and time.monotonic() < self.deadline:
+                    continue
+                return None
+        return None
 
     def update(self):
         if time.monotonic() >= self.deadline:
@@ -60,11 +106,8 @@ class Download:
                               "method": "aria2.tellStatus",
                               "params": ["token:" + self.secret, self.gid,
                                          ["status", "totalLength", "pieceLength", "bitfield"]]}).encode()
-        try:
-            with urlopen(Request(self.url, data=payload, headers={"Content-Type": "application/json"}),
-                         timeout=min(2, max(0.01, self.deadline - time.monotonic()))) as response:
-                reply = json.load(response)
-        except (URLError, TimeoutError, OSError):
+        reply = self._rpc_call(payload)
+        if reply is None:
             # The RPC listener may still be starting. The deadline bounds retries.
             return
         if "error" in reply:
@@ -128,6 +171,9 @@ class Download:
                 time.sleep(0.1)
 
     def close(self):
+        if self.rpc is not None:
+            self.rpc.close()
+            self.rpc = None
         if self.handle is not None:
             self.handle.close()
         if self.process.poll() is None:
@@ -137,6 +183,99 @@ class Download:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait()
+
+
+class ConnectionPool:
+    """Thread-safe pool of persistent HTTP(S) connections to a single origin."""
+
+    def __init__(self, scheme, host, port, timeout=30, max_idle=32, idle_timeout=60):
+        self.scheme = scheme
+        self.host = host
+        self.port = port
+        self.timeout = timeout
+        self.max_idle = max_idle
+        self.idle_timeout = idle_timeout
+        self.ssl_context = ssl.create_default_context() if scheme == "https" else None
+        self._lock = threading.Lock()
+        self._idle = []
+
+    def _connect(self):
+        if self.scheme == "https":
+            return http.client.HTTPSConnection(
+                self.host, self.port, timeout=self.timeout, context=self.ssl_context
+            )
+        return http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
+
+    def _acquire(self):
+        now = time.monotonic()
+        stale = []
+        connection = None
+        with self._lock:
+            while self._idle:
+                candidate, timestamp = self._idle.pop()
+                if now - timestamp <= self.idle_timeout and candidate.sock is not None:
+                    connection = candidate
+                    break
+                stale.append(candidate)
+        for candidate in stale:
+            candidate.close()
+        if connection is not None:
+            return connection, True
+        return self._connect(), False
+
+    def _release(self, connection):
+        if connection.sock is None:
+            connection.close()
+            return
+        dropped = None
+        with self._lock:
+            if len(self._idle) >= self.max_idle:
+                dropped, _ = self._idle.pop(0)
+            self._idle.append((connection, time.monotonic()))
+        if dropped is not None:
+            dropped.close()
+
+    def request(self, method, target, headers, max_bytes, limit_error):
+        for attempt in range(2):
+            connection, reused = self._acquire() if attempt == 0 else (self._connect(), False)
+            reusable = False
+            try:
+                connection.request(method, target, headers=headers)
+                response = connection.getresponse()
+                status = response.status
+                response_headers = dict(response.headers.items())
+                if method == "HEAD":
+                    response.read()
+                    data = b""
+                elif 200 <= status < 300:
+                    data = response.read(max_bytes + 1)
+                    if len(data) > max_bytes:
+                        raise ProxyError(502, limit_error)
+                else:
+                    # Drain small error/redirect bodies so keep-alive connections stay reusable.
+                    response.read(64 * 1024)
+                    data = b""
+                reusable = not response.will_close and response.isclosed()
+                return status, data, response_headers
+            except ProxyError:
+                raise
+            except (http.client.HTTPException, OSError):
+                if reused and attempt == 0:
+                    continue
+                raise
+            finally:
+                if reusable:
+                    self._release(connection)
+                else:
+                    connection.close()
+        raise ProxyError(502, "upstream request failed")
+
+    def close(self):
+        with self._lock:
+            connections = [connection for connection, _ in self._idle]
+            self._idle.clear()
+        for connection in connections:
+            connection.close()
 
 
 def valid_path(path):
@@ -171,6 +310,12 @@ class Cache:
         # Lock files are striped to bound their number, including across restarts.
         self.lock_directory = self.directory / "locks"
         self.lock_directory.mkdir(exist_ok=True)
+        scheme, host, port = _origin(parsed)
+        self.pool = ConnectionPool(scheme, host, port, timeout=30)
+        self._redirect_ssl_context = None
+
+    def close(self):
+        self.pool.close()
 
     def url(self, path):
         return self.upstream + path.lstrip("/")
@@ -181,19 +326,77 @@ class Cache:
             fcntl.flock(handle, fcntl.LOCK_EX)
             yield
 
-    def metadata(self, path, method="GET"):
-        request = Request(self.url(path), method=method, headers={"User-Agent": "aria2-nix-proxy/0.1"})
+    def _request_once(self, parsed, method, target, max_bytes, limit_error):
+        scheme, host, port = _origin(parsed)
+        headers = {
+            "User-Agent": "aria2-nix-proxy/0.1",
+            "Connection": "close",
+        }
+        if scheme == "https":
+            if self._redirect_ssl_context is None:
+                self._redirect_ssl_context = self.pool.ssl_context or ssl.create_default_context()
+            connection = http.client.HTTPSConnection(
+                host, port, timeout=30, context=self._redirect_ssl_context
+            )
+        else:
+            connection = http.client.HTTPConnection(host, port, timeout=30)
         try:
-            with urlopen(request, timeout=30) as response:
-                data = response.read(1024 * 1024 + 1) if method == "GET" else b""
-                if len(data) > 1024 * 1024:
-                    raise ProxyError(502, "upstream metadata exceeds 1 MiB")
-                headers = dict(response.headers)
-        except HTTPError as error:
-            error.close()
-            raise ProxyError(error.code, "upstream returned HTTP " + str(error.code)) from error
-        except (URLError, TimeoutError, OSError) as error:
-            raise ProxyError(502, "upstream metadata request failed") from error
+            connection.request(method, target, headers=headers)
+            response = connection.getresponse()
+            status = response.status
+            response_headers = dict(response.headers.items())
+            if method == "HEAD":
+                response.read()
+                data = b""
+            elif 200 <= status < 300:
+                data = response.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise ProxyError(502, limit_error)
+            else:
+                data = b""
+            return status, data, response_headers
+        finally:
+            connection.close()
+
+    def _fetch(self, url, method, max_bytes, limit_error):
+        headers = {
+            "User-Agent": "aria2-nix-proxy/0.1",
+            "Connection": "keep-alive",
+        }
+        current = url
+        pool_origin = (self.pool.scheme, self.pool.host, self.pool.port)
+        for _ in range(6):
+            parsed = urlsplit(current)
+            target = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+            try:
+                if _origin(parsed) == pool_origin:
+                    status, data, response_headers = self.pool.request(
+                        method, target, headers, max_bytes, limit_error
+                    )
+                else:
+                    status, data, response_headers = self._request_once(
+                        parsed, method, target, max_bytes, limit_error
+                    )
+            except ProxyError:
+                raise
+            except (http.client.HTTPException, TimeoutError, OSError) as error:
+                raise ProxyError(502, "upstream metadata request failed") from error
+            if status in (301, 302, 303, 307, 308):
+                location = next((v for k, v in response_headers.items() if k.lower() == "location"), None)
+                if location is not None:
+                    next_url = urljoin(current, location)
+                    if urlsplit(next_url).scheme in ("http", "https"):
+                        current = next_url
+                        continue
+            return status, data, response_headers
+        raise ProxyError(502, "upstream redirect limit exceeded")
+
+    def metadata(self, path, method="GET"):
+        status, data, headers = self._fetch(
+            self.url(path), method, 1024 * 1024, "upstream metadata exceeds 1 MiB"
+        )
+        if not 200 <= status < 300:
+            raise ProxyError(status, "upstream returned HTTP " + str(status))
 
         if method == "GET" and path == "/nix-cache-info":
             lines = [line for line in data.splitlines() if not line.startswith(b"Priority:")]
@@ -226,6 +429,31 @@ class Cache:
             data = b"".join(lines)
         return data, headers
 
+    def _download_small(self, path, destination, expected_length):
+        LOG.info("downloading %s directly (%s bytes)", path, expected_length)
+        status, data, _ = self._fetch(
+            self.url(path),
+            "GET",
+            min(self.limit, SMALL_NAR_THRESHOLD),
+            "NAR exceeds cache size; increase --cache-size-mib",
+        )
+        if not 200 <= status < 300:
+            raise ProxyError(status, "upstream returned HTTP " + str(status))
+        if len(data) != expected_length:
+            raise ProxyError(502, "upstream returned an incomplete NAR")
+        fd, temp_name = tempfile.mkstemp(prefix="download-", dir=self.directory)
+        temp_path = Path(temp_name)
+        try:
+            with os.fdopen(fd, "wb") as output:
+                output.write(data)
+            with self.lock("index"):
+                temp_path.replace(destination)
+                self.prune(destination)
+                return destination.open("rb")
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
+
     def prune(self, keep):
         objects = list(self.directory.glob("*.nar"))
         total = sum(p.stat().st_size for p in objects)
@@ -250,57 +478,66 @@ class Cache:
                 else:
                     handle = None
             if handle is None:
-                with self.slots:
-                    # Preserve HTTP failures (notably 404) before invoking aria2.
-                    try:
-                        _, headers = self.metadata(path, method="HEAD")
-                    except ProxyError as error:
-                        if error.status not in (405, 501):
-                            raise
-                        headers = {}
-                    length = next((v for k, v in headers.items() if k.lower() == "content-length"), None)
-                    if length is not None and int(length) > self.limit:
-                        raise ProxyError(507, "NAR exceeds cache size; increase --cache-size-mib")
-                    with tempfile.TemporaryDirectory(prefix="download-", dir=self.directory) as temporary:
-                        with socket.socket() as listener:
-                            listener.bind(("127.0.0.1", 0))
-                            port = listener.getsockname()[1]
-                        secret = secrets.token_hex(32)
-                        gid = secrets.token_hex(8)
-                        command = [
-                            self.aria2, "--no-conf", "--no-netrc", "--enable-rpc=true",
-                            "--rpc-listen-all=false", "--rpc-listen-port=" + str(port),
-                            "--rpc-secret=" + secret, "--gid=" + gid,
-                            "--disk-cache=0",
-                            "--split=" + str(self.connections),
-                            "--max-connection-per-server=" + str(self.connections),
-                            "--stream-piece-selector=inorder",
-                            "--min-split-size=1M", "--file-allocation=none",
-                            "--auto-file-renaming=false", "--allow-overwrite=true",
-                            "--check-certificate=true", "--max-tries=3", "--retry-wait=1",
-                            "--connect-timeout=15", "--timeout=60",
-                            "--summary-interval=0", "--console-log-level=warn",
-                            "--download-result=hide", "--enable-color=false",
-                            "--follow-metalink=false", "--follow-torrent=false",
-                            "--dir=" + temporary, "--out=object", "--", self.url(path),
-                        ]
-                        LOG.info("downloading %s with up to %s connections", path, self.connections)
-                        try:
-                            process = subprocess.Popen(command, stdout=subprocess.DEVNULL)
-                        except OSError as error:
-                            raise ProxyError(502, "could not start aria2") from error
-                        downloaded = Path(temporary) / "object"
-                        stream = Download(process, downloaded, port, secret, gid, self.timeout, self.limit)
-                        try:
-                            stream.initialize()
-                            yield stream
-                            stream.finish()
-                            with self.lock("index"):
-                                downloaded.replace(destination)
-                                self.prune(destination)
-                        finally:
-                            stream.close()
-                        return
+                # Preserve HTTP failures (notably 404) before invoking aria2.
+                try:
+                    _, headers = self.metadata(path, method="HEAD")
+                except ProxyError as error:
+                    if error.status not in (405, 501):
+                        raise
+                    headers = {}
+                length_header = next((v for k, v in headers.items() if k.lower() == "content-length"), None)
+                try:
+                    length = int(length_header) if length_header is not None else None
+                except ValueError:
+                    length = None
+                if length is not None and length < 0:
+                    length = None
+                if length is not None and length > self.limit:
+                    raise ProxyError(507, "NAR exceeds cache size; increase --cache-size-mib")
+                if length is not None and length < SMALL_NAR_THRESHOLD:
+                    handle = self._download_small(path, destination, length)
+                else:
+                    with self.slots:
+                        with tempfile.TemporaryDirectory(prefix="download-", dir=self.directory) as temporary:
+                            with socket.socket() as listener:
+                                listener.bind(("127.0.0.1", 0))
+                                port = listener.getsockname()[1]
+                            secret = secrets.token_hex(32)
+                            gid = secrets.token_hex(8)
+                            command = [
+                                self.aria2, "--no-conf", "--no-netrc", "--enable-rpc=true",
+                                "--rpc-listen-all=false", "--rpc-listen-port=" + str(port),
+                                "--rpc-secret=" + secret, "--gid=" + gid,
+                                "--disk-cache=0",
+                                "--split=" + str(self.connections),
+                                "--max-connection-per-server=" + str(self.connections),
+                                "--stream-piece-selector=inorder",
+                                "--min-split-size=1M", "--file-allocation=none",
+                                "--auto-file-renaming=false", "--allow-overwrite=true",
+                                "--check-certificate=true", "--max-tries=3", "--retry-wait=1",
+                                "--connect-timeout=15", "--timeout=60",
+                                "--summary-interval=0", "--console-log-level=warn",
+                                "--download-result=hide", "--enable-color=false",
+                                "--follow-metalink=false", "--follow-torrent=false",
+                                "--dir=" + temporary, "--out=object", "--", self.url(path),
+                            ]
+                            LOG.info("downloading %s with up to %s connections", path, self.connections)
+                            try:
+                                process = subprocess.Popen(command, stdout=subprocess.DEVNULL)
+                            except OSError as error:
+                                raise ProxyError(502, "could not start aria2") from error
+                            downloaded = Path(temporary) / "object"
+                            stream = Download(process, downloaded, port, secret, gid, self.timeout, self.limit)
+                            try:
+                                stream.initialize()
+                                yield stream
+                                stream.finish()
+                                with self.lock("index"):
+                                    downloaded.replace(destination)
+                                    self.prune(destination)
+                            finally:
+                                stream.close()
+                            return
         # An open descriptor survives LRU eviction while another request reads.
         try:
             yield handle
@@ -317,12 +554,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.respond(head=False)
 
+    def send_proxy_error(self, status, message, head):
+        body = (message + "\n").encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head:
+            self.wfile.write(body)
+
     def respond(self, head):
         self.response_started = False
         parsed = urlsplit(self.path)
         path = parsed.path
         if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment or not valid_path(path):
-            self.send_error(404, "unsupported cache path")
+            self.send_proxy_error(404, "unsupported cache path", head)
             return
         try:
             if NAR.fullmatch(path) and not head:
@@ -387,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
                 LOG.warning("stream failed for %s: %s", path, error)
                 self.close_connection = True
             else:
-                self.send_error(error.status, str(error))
+                self.send_proxy_error(error.status, str(error), head)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except (OSError, ValueError) as error:
@@ -395,7 +642,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.response_started:
                 self.close_connection = True
             else:
-                self.send_error(502, "proxy request failed")
+                self.send_proxy_error(502, "proxy request failed", head)
 
     def log_message(self, fmt, *args):
         LOG.info("%s " + fmt, self.client_address[0], *args)
@@ -407,6 +654,12 @@ class Server(ThreadingHTTPServer):
     def __init__(self, address, cache):
         super().__init__(address, Handler)
         self.cache = cache
+
+    def server_close(self):
+        try:
+            super().server_close()
+        finally:
+            self.cache.close()
 
 
 def parser():
