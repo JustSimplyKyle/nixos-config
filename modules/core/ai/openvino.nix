@@ -55,7 +55,11 @@ let
   openvinoSpeechToText = writeOpenvinoApplication {
     name = "openvino-stt";
     script = ./openvino-stt.py;
-    runtimeInputs = [ pkgs.ffmpeg pkgs.pipewire ];
+    runtimeInputs = [
+      pkgs.ffmpeg
+      pkgs.pipewire
+      pkgs.yt-dlp
+    ];
   };
 in
 {
