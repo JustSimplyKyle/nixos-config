@@ -106,7 +106,7 @@ in
           };
 
           "Behavior" = {
-            ActiveByDefault = true;
+            ActiveByDefault = false;
             # "No" is specific to fcitx5 config, usually distinct from False in behavior logic
             resetStateWhenFocusIn = "No";
             ShareInputState = "All";
@@ -130,16 +130,16 @@ in
           "Groups/0" = {
             Name = "Colemak+Chinese";
             "Default Layout" = "us";
-            DefaultIM = "keyboard-us-colemak";
+            DefaultIM = "rime";
           };
 
           "Groups/0/Items/0" = {
-            Name = "rime";
+            Name = "keyboard-us-colemak";
             Layout = "";
           };
 
           "Groups/0/Items/1" = {
-            Name = "keyboard-us-colemak";
+            Name = "rime";
             Layout = "";
           };
 

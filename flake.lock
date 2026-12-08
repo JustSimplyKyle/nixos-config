@@ -559,6 +559,26 @@
         "type": "github"
       }
     },
+    "nhx": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793731467,
+        "narHash": "sha256-HxVuPICakeXAI7sjXU/M11dLcQ0EsWtCN7aucZEEdsc=",
+        "owner": "Ra77a3l3-jar",
+        "repo": "nhx",
+        "rev": "d04fba43d3ba2cd8cc0e8bcf31eff84392b5e7d7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Ra77a3l3-jar",
+        "repo": "nhx",
+        "type": "github"
+      }
+    },
     "nix-cachyos-kernel": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -1006,6 +1026,7 @@
         "infi75-custom": "infi75-custom",
         "jellarr": "jellarr",
         "jellyfin-ultrachromic-src": "jellyfin-ultrachromic-src",
+        "nhx": "nhx",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-flatpak": "nix-flatpak",
         "nix-proton-cachyos": "nix-proton-cachyos",
@@ -1018,7 +1039,6 @@
         "quickshell": "quickshell",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
-        "wakatime-ls": "wakatime-ls",
         "zimfw": "zimfw"
       }
     },
@@ -1050,27 +1070,6 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "rev": "b962e5d0c8cd97196c6a882d659fe451b52ad989",
-        "type": "github"
-      },
-      "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "rust-overlay_3": {
-      "inputs": {
-        "nixpkgs": [
-          "wakatime-ls",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794388042,
-        "narHash": "sha256-rsskkiDNmuZGK6Xk3JvWUxWENjuX4Jf0hOSFYujGC0s=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "0070500a3d72ade21323092e7bdd7125c5268482",
         "type": "github"
       },
       "original": {
@@ -1491,27 +1490,6 @@
         "owner": "JustSimplyKyle",
         "repo": "videosubextract",
         "rev": "ce17f5e1a1600890f8d5687e04f7fe599de30a09",
-        "type": "github"
-      }
-    },
-    "wakatime-ls": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "rust-overlay": "rust-overlay_3"
-      },
-      "locked": {
-        "lastModified": 1794437912,
-        "narHash": "sha256-TR+CPc7rOpgpzglQEmVekrRerqrd4Cs5seV0xMZF6ZA=",
-        "owner": "mrnossiom",
-        "repo": "wakatime-ls",
-        "rev": "8ac536ee9b13f8d3ed66d7bf8424e3f0eb871ffa",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mrnossiom",
-        "repo": "wakatime-ls",
         "type": "github"
       }
     },

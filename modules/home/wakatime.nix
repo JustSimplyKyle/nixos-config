@@ -1,9 +1,9 @@
-{ inputs, system, nixosConfig, pkgs, lib, ... }:
+{ nixosConfig, pkgs, ... }:
 let
   format = pkgs.formats.ini { };
 in
 {
-  home.packages = [ pkgs.wakatime-cli inputs.wakatime-ls.packages.${pkgs.stdenv.hostPlatform.system}.wakatime-ls ];
+  home.packages = [ pkgs.wakatime-cli ];
 
   home.file.".wakatime.cfg".source = format.generate ".wakatime.cfg" {
     settings = {

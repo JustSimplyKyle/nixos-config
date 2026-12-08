@@ -34,7 +34,7 @@ in
     ./fcitx5.nix
     ./gh.nix
     ./git.nix
-    ./helix.nix
+    ./helix
     ./htop.nix
     ./lazygit.nix
     ./scripts

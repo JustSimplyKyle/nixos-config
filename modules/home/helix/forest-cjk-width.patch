@@ -1,0 +1,80 @@
+--- a/forest.scm
++++ b/forest.scm
+@@ -274,8 +274,56 @@
+   (if (or (null? lst) (<= n 0)) lst (forest-drop (cdr lst) (- n 1))))
+ 
+-(define (forest-truncate s max-w)
+-  (if (<= (string-length s) max-w)
+-      s
+-      (string-append (substring s 0 (max 0 (- max-w 1))) "…")))
++(define (forest-char-width ch)
++  (define cp (char->integer ch))
++  (cond
++    [(or (< cp #x20)
++         (and (>= cp #x7f) (<= cp #x9f))
++         (and (>= cp #x0300) (<= cp #x036f))
++         (and (>= cp #x1ab0) (<= cp #x1aff))
++         (and (>= cp #x1dc0) (<= cp #x1dff))
++         (and (>= cp #x200b) (<= cp #x200f))
++         (and (>= cp #x20d0) (<= cp #x20ff))
++         (and (>= cp #xfe00) (<= cp #xfe0f))
++         (and (>= cp #xfe20) (<= cp #xfe2f))
++         (= cp #xfeff)
++         (and (>= cp #xe0100) (<= cp #xe01ef)))
++     0]
++    [(or (and (>= cp #x1100) (<= cp #x115f))
++         (= cp #x2329)
++         (= cp #x232a)
++         (and (>= cp #x2e80) (<= cp #xa4cf) (not (= cp #x303f)))
++         (and (>= cp #xac00) (<= cp #xd7a3))
++         (and (>= cp #xf900) (<= cp #xfaff))
++         (and (>= cp #xfe10) (<= cp #xfe19))
++         (and (>= cp #xfe30) (<= cp #xfe6f))
++         (and (>= cp #xff01) (<= cp #xff60))
++         (and (>= cp #xffe0) (<= cp #xffe6))
++         (and (>= cp #x1f300) (<= cp #x1faff))
++         (and (>= cp #x20000) (<= cp #x3fffd)))
++     2]
++    [else 1]))
++
++(define (forest-string-width s)
++  (define len (string-length s))
++  (let loop ([i 0] [w 0])
++    (if (>= i len)
++        w
++        (loop (+ i 1) (+ w (forest-char-width (string-ref s i)))))))
++
++(define (forest-truncate s max-w)
++  (cond
++    [(<= max-w 0) ""]
++    [(<= (forest-string-width s) max-w) s]
++    [(= max-w 1) "…"]
++    [else
++     (define limit (- max-w 1))
++     (define len (string-length s))
++     (let loop ([i 0] [w 0])
++       (if (>= i len)
++           s
++           (let ([cw (forest-char-width (string-ref s i))])
++             (if (> (+ w cw) limit)
++                 (string-append (substring s 0 i) "…")
++                 (loop (+ i 1) (+ w cw))))))]))
+ 
+ (define (forest-repeat-str s n)
+@@ -1085,12 +1133,13 @@
+   (define tlen (string-length truncated))
+   (define pset (let loop ([ps positions] [acc (hashset)])
+                  (if (null? ps) acc (loop (cdr ps) (hashset-insert acc (car ps))))))
+-  (let loop ([i 0])
++  (let loop ([i 0] [col x])
+     (when (< i tlen)
+       (define on? (hashset-contains? pset i))
+       (define j (let scan ([k (+ i 1)])
+                   (if (and (< k tlen) (equal? (hashset-contains? pset k) on?)) (scan (+ k 1)) k)))
+-      (frame-set-string! frame (+ x i) y (substring truncated i j) (if on? match-style base-style))
+-      (loop j))))
++      (define seg (substring truncated i j))
++      (frame-set-string! frame col y seg (if on? match-style base-style))
++      (loop j (+ col (forest-string-width seg))))))
+ 
+ ;; inserts one matched relative path into the merged ancestor tree

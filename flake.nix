@@ -55,12 +55,12 @@
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    wakatime-ls = {
-      url = "github:mrnossiom/wakatime-ls";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nix-proton-cachyos = {
       url = "github:powerofthe69/proton-cachyos-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nhx = {
+      url = "github:Ra77a3l3-jar/nhx";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
