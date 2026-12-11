@@ -36,6 +36,7 @@ in
     ./git.nix
     ./helix
     ./htop.nix
+    ./jujutsu.nix
     ./lazygit.nix
     ./scripts
     ./starship.nix
