@@ -31,4 +31,12 @@
     openFirewall = true; # Optional: Open port 8096 automatically
   };
 
+  # The module's tmpfiles rules only chown the top-level dirs; recursively fix
+  # ownership left over from the old `jellyfin` system user so startup can write
+  # marker files (e.g. transcodes/.jellyfin-transcode).
+  config.systemd.tmpfiles.rules = [
+    "Z ${config.services.jellyfin.cacheDir} - ${username} users -"
+    "Z ${config.services.jellyfin.dataDir} - ${username} users -"
+  ];
+
 }
