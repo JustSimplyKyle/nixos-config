@@ -1,12 +1,26 @@
 # Lazygit is a simple terminal UI for git commands.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   # accent = "#${config.lib.stylix.colors.base0D}";
   # muted = "#${config.lib.stylix.colors.base03}";
+
+  # Colemak keys for delta's pager (less): hjkl -> hnei, like helix.
+  # Displaced "n" (next search) goes to k, its QWERTY location; H stays help.
+  deltaLesskey = pkgs.writeText "delta-lesskey" ''
+    #command
+    h left-scroll
+    n forw-line
+    e back-line
+    i right-scroll
+    k repeat-search
+    K reverse-search
+    j noaction
+  '';
 in {
   programs.delta = {
     enable = true;
     enableGitIntegration = true;
+    options.pager = "less -FRXK --lesskey-src=${deltaLesskey}";
   };
 
   programs.lazygit = {
