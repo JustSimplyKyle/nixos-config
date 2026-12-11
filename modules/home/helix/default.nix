@@ -68,9 +68,6 @@ in
         }))";
       };
 
-      # Buffer-based file manager (like oil.nvim)
-      oil.enable = true;
-
       # Register history picker for yanks, commands, and searches
       previously = {
         enable = true;
@@ -104,7 +101,20 @@ in
               ];
             }
           ];
-          bufferline.enable = false;
+          bufferline = {
+            enable = true;
+            active = {
+              bg = "#89b4fa";
+              fg = "#1e1e2e";
+              bubble = true;
+            };
+            inactive = {
+              bg = "#313244";
+              fg = "#a6adc8";
+              bubble = true;
+            };
+            gap = 1;
+          };
         };
       };
 
@@ -113,22 +123,6 @@ in
         enable = true;
         requirePath = "steel-pty/term.scm";
         extra = ''(set-default-shell! "zsh")'';
-      };
-
-      # Structural S-expression editing for Lisp/Scheme (Space > / Space <)
-      paredit = {
-        enable = true;
-        requirePath = "paredit.hx/paredit.scm";
-      };
-
-      # Startup splash screen when launching Helix with no file arguments
-      splash-hx = {
-        enable = true;
-        requirePath = "splash-hx/splash.scm";
-        extra = ''
-          (when (= (length (command-line)) 1)
-            (show-splash))
-        '';
       };
 
       # WakaTime/Hackatime coding activity tracker via wakatime-cli (Xerxes-2/wakatime.hx)
@@ -298,7 +292,6 @@ in
 
       editor = {
         scrolloff = 10;
-        bufferline = "multiple";
 
         line-number = "relative";
         color-modes = true;
