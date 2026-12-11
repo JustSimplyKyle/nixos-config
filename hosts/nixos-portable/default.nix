@@ -37,6 +37,10 @@
     ];
   };
 
+  # No swap on this host, so throttle Nix builds before they fill RAM: past 75% the build
+  # slows down and reclaims its own cache instead of pushing the desktop toward OOM
+  systemd.services.nix-daemon.serviceConfig.MemoryHigh = "75%";
+
   # Automatically lower CPU/IO priority of heavy processes (gradle, cargo, compilers, ...)
   services.ananicy = {
     enable = true;

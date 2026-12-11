@@ -36,13 +36,26 @@
     # Flush dirty pages in small steady chunks instead of multi-GB bursts that stall the SSD
     "vm.dirty_bytes" = 268435456; # 256 MB
     "vm.dirty_background_bytes" = 67108864; # 64 MB
-    # Swapping to zram is cheap (RAM only), so prefer it over dropping file cache
+    # Swapping to zram is cheap (RAM only), so prefer it over dropping file cache (no effect while swap is off)
     "vm.swappiness" = 180;
+    # Defragment memory in the background so 2 MB blocks are free when the GPU driver asks;
+    # otherwise kswapd wakes for them and the xe shrinker evicts live GPU buffers to swap
+    "vm.compaction_proactiveness" = 20;
   };
 
-  # Compressed swap in RAM; the disk swapfile below is only a last resort
+  # Huge pages only wake kswapd for apps that ask for them (madvise); others fall back to
+  # normal pages instead of triggering reclaim (and with it GPU buffer eviction)
+  systemd.tmpfiles.rules = [
+    "w /sys/kernel/mm/transparent_hugepage/defrag - - - - madvise"
+  ];
+
+  # No swap for now. With any swap present, the xe GPU shrinker evicts live GPU buffers when
+  # kswapd wakes for 2 MB blocks (even with GBs free), and restoring them stalls apps up to
+  # ~130 ms; without swap it has nowhere to put them. Re-enable once this lands upstream:
+  # "mm, drm/xe: Avoid reclaim/eviction loops under fragmentation" (Matthew Brost, 2026)
+  # https://ratatoskr.run/intel-xe/2026/06/17144806/t
   zramSwap = {
-    enable = true;
+    enable = false;
     algorithm = "zstd";
     memoryPercent = 100; # ~3.5:1 zstd ratio, so a full device costs ~9 GB of real RAM
     priority = 100;
@@ -73,12 +86,6 @@
     ];
   };
 
-  fileSystems."/swap" = {
-    device = "/dev/disk/by-uuid/e536b594-3921-4051-b6e6-f58b34bf300c";
-    fsType = "btrfs";
-    options = [ "subvol=swap" ];
-  };
-
   services.udev.packages = [
     (pkgs.writeTextFile {
       name = "vial-udev-rules";
@@ -93,24 +100,6 @@
   services.udev.extraRules = ''
     ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*|sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
   '';
-
-  # systemd.services = {
-  #   create-swapfile = {
-  #     serviceConfig.Type = "oneshot";
-  #     wantedBy = [ "swap-swapfile.swap" ];
-  #     script = ''
-  #       ${pkgs.btrfs-progs}/bin/btrfs filesystem mkswapfile --size 32g --uuid clear /swap/swapfile
-  #     '';
-  #   };
-  # };
-
-  swapDevices = [
-    {
-      device = "/swap/swapfile";
-      size = 32 * 1024;
-      priority = 1;
-    }
-  ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
