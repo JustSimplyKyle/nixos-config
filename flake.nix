@@ -17,6 +17,11 @@
       url = "github:JustSimplyKyle/pagecut";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Rime sentence reranker; follows our nixpkgs so its Lua module matches the librime fcitx5 loads
+    rime-pk-rerank = {
+      url = "github:JustSimplyKyle/rime-gpt2-grammar";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";

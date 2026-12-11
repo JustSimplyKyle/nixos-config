@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 let
   grammarYaml = pkgs.fetchurl {
     url = "https://raw.githubusercontent.com/lotem/rime-octagram-data/master/grammar.yaml";
@@ -36,6 +36,8 @@ in
               cp ${hantWordGrammar} $out/share/rime-data/zh-hant-t-essay-bgw.gram
               cp ${hantCharGrammar} $out/share/rime-data/zh-hant-t-essay-bgc.gram
             '')
+            # GPT-2 sentence reranker (lua filter + model); enabled in core/chasew/chasew.custom.yaml
+            inputs.rime-pk-rerank.packages.${pkgs.stdenv.hostPlatform.system}.rime-data
             rime-data
           ];
         })

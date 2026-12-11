@@ -544,6 +544,23 @@
         "url": "https://static.crates.io/crates/loki-file-access/loki-file-access-0.1.1.crate"
       }
     },
+    "mcbopomofo": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796432851,
+        "narHash": "sha256-uwOJsqR5jC7mp4k6u4PB5DdRZNCBb1rogTVZCXZJHB8=",
+        "owner": "openvanilla",
+        "repo": "McBopomofo",
+        "rev": "d2ab27f4cb637307ec19cb0ac0ec04c8869f5439",
+        "type": "github"
+      },
+      "original": {
+        "owner": "openvanilla",
+        "repo": "McBopomofo",
+        "rev": "d2ab27f4cb637307ec19cb0ac0ec04c8869f5439",
+        "type": "github"
+      }
+    },
     "mnw": {
       "locked": {
         "lastModified": 1784154424,
@@ -975,6 +992,23 @@
         "type": "github"
       }
     },
+    "project-key": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796970270,
+        "narHash": "sha256-v+GqlCcCRZQlj9N7F+q7YqTqbKG8Eb0RCbT39/48qLU=",
+        "owner": "KoukeNeko",
+        "repo": "Project-Key",
+        "rev": "d1848d25c1cf5b56e16b02c1500165c3494c3c75",
+        "type": "github"
+      },
+      "original": {
+        "owner": "KoukeNeko",
+        "repo": "Project-Key",
+        "rev": "d1848d25c1cf5b56e16b02c1500165c3494c3c75",
+        "type": "github"
+      }
+    },
     "proton-cachyos": {
       "inputs": {
         "nixpkgs": [
@@ -1015,6 +1049,28 @@
         "type": "github"
       }
     },
+    "rime-pk-rerank": {
+      "inputs": {
+        "mcbopomofo": "mcbopomofo",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "project-key": "project-key"
+      },
+      "locked": {
+        "lastModified": 1796978379,
+        "narHash": "sha256-UAbjrKR9/xX1ReZsCInomwuBph8EFNBb0e01jBM3ZKM=",
+        "owner": "JustSimplyKyle",
+        "repo": "rime-gpt2-grammar",
+        "rev": "2d1c3f79620eae9870e4f3b245638da363a0da7c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JustSimplyKyle",
+        "repo": "rime-gpt2-grammar",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "better-focus": "better-focus",
@@ -1037,6 +1093,7 @@
         "pagecut": "pagecut",
         "proton-cachyos": "proton-cachyos",
         "quickshell": "quickshell",
+        "rime-pk-rerank": "rime-pk-rerank",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "zimfw": "zimfw"

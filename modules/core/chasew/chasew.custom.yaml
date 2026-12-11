@@ -1,4 +1,9 @@
+# chasew.custom.yaml: chasew with pk_rerank (rime-pk-rerank flake input, via fcitx5.nix's rimeDataPkgs).
+#
+# Rime reads only one chasew.custom.yaml, so the include and the schema's own key_binder patch live together here.
 patch:
+  __include: pk_rerank:/patch
+
   key_binder:
     import_preset: default
     bindings:
